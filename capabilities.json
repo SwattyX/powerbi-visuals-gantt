@@ -85,6 +85,11 @@
             "name": "ReferenceLabel",
             "displayName": "Reference Label",
             "kind": "Grouping"
+        },
+        {
+            "name": "Order",
+            "displayName": "Task Order",
+            "kind": "Grouping"
         }
     ],
     "dataViewMappings": [
@@ -300,6 +305,11 @@
                         {
                             "for": {
                                 "in": "ReferenceLabel"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "Order"
                             }
                         }
                     ]
@@ -906,6 +916,11 @@
                         "bool": true
                     }
                 },
+                "fitToWidth": {
+                    "type": {
+                        "bool": true
+                    }
+                },
                 "todayColor": {
                     "type": {
                         "fill": {
@@ -943,6 +958,119 @@
                 "enableBackground": {
                     "type": {
                         "bool": true
+                    }
+                }
+            }
+        },
+        "referenceLine": {
+            "properties": {
+                "lineColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "lineWidth": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "lineType": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "fontSize": {
+                    "type": {
+                        "formatting": {
+                            "fontSize": true
+                        }
+                    }
+                },
+                "fontFamily": {
+                    "type": {
+                        "formatting": {
+                            "fontFamily": true
+                        }
+                    }
+                },
+                "bold": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "italic": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "underline": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "labelColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "totalDays": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "text": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "fontSize": {
+                    "type": {
+                        "formatting": {
+                            "fontSize": true
+                        }
+                    }
+                },
+                "fontFamily": {
+                    "type": {
+                        "formatting": {
+                            "fontFamily": true
+                        }
+                    }
+                },
+                "bold": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "italic": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "underline": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "color": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
                     }
                 }
             }

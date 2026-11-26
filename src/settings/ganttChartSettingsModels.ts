@@ -19,6 +19,8 @@ import { TaskConfigCardSettings } from "./cards/task/taskConfigCard";
 import { TaskResourceCardSettings, TaskResourcePropertyIdentifier } from "./cards/task/taskResourceCard";
 import { SubTasksCardSettings } from "./cards/task/subTasksCard";
 import { DateTypeCardSettings } from "./cards/dateTypeCard";
+import { ReferenceLineCardSettings } from "./cards/referenceLineCard";
+import { TotalDaysCardSettings } from "./cards/totalDaysCard";
 import { BackgroundCardSettings } from "./cards/backgroundCard";
 
 import { GanttViewModel, MilestoneDataPoint } from "../interfaces";
@@ -38,6 +40,8 @@ export class GanttChartSettingsModel extends Model {
     taskConfig = new TaskConfigCardSettings();
     taskResource = new TaskResourceCardSettings();
     dateType = new DateTypeCardSettings();
+    referenceLine = new ReferenceLineCardSettings();
+    totalDays = new TotalDaysCardSettings();
     background = new BackgroundCardSettings();
     subtasks = new SubTasksCardSettings();
 
@@ -54,6 +58,8 @@ export class GanttChartSettingsModel extends Model {
         this.taskConfig,
         this.taskResource,
         this.dateType,
+        this.referenceLine,
+        this.totalDays,
         this.background,
     ];
 

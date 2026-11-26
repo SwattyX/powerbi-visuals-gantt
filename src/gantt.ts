@@ -119,7 +119,7 @@ import { TextProperties } from "powerbi-visuals-utils-formattingutils/lib/src/in
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { GanttChartSettingsModel } from "./settings/ganttChartSettingsModels";
-import { DateType, DurationUnit, GanttRole, LabelForDate, MilestoneLineType, MilestoneShape, ResourceLabelPosition } from "./enums";
+import { DateType, DurationUnit, GanttRole, LabelForDate, MilestoneLineType, MilestoneShape, ReferenceLineType, ResourceLabelPosition } from "./enums";
 
 // powerbi
 import DataView = powerbi.DataView;
@@ -301,6 +301,10 @@ export class Gantt implements IVisual {
     private static DefaultGraphicWidthPercentage: number = 0.78;
     private static ResourceLabelDefaultDivisionCoefficient: number = 1.5;
     private static DefaultTicksLength: number = 50;
+    private static FitTickWidth: number = 70;
+    private static FitWidthPadding: number = 25;
+    private static TotalDaysOffsetTop: number = 4;
+    private static TotalDaysLabel: ClassAndSelector = createClassAndSelector("total-days-label");
     private static DefaultDuration: number = 250;
     private static TaskLineCoordinateX: number = 15;
     private static AxisLabelClip: number = 40;
@@ -348,6 +352,8 @@ export class Gantt implements IVisual {
     private hasHighlights: boolean = false;
 
     private margin: IMargin = Gantt.DefaultMargin;
+    private effectiveDateType: DateType | null = null;
+    private totalDays: number | null = null;
 
     // Stays undefined until the first update() that produces a view model succeeds.
     private viewModel: GanttViewModel | undefined;
@@ -631,6 +637,10 @@ export class Gantt implements IVisual {
 
         this.chartGroup
             .selectAll(Gantt.ReferenceLineLabel.selectorName)
+            .remove();
+
+        this.axisGroup
+            .selectAll(Gantt.TotalDaysLabel.selectorName)
             .remove();
 
         this.chartGroup
@@ -1057,7 +1067,26 @@ export class Gantt implements IVisual {
 
         const taskCategory = (dataView.categorical?.categories ?? []).find(category => Gantt.hasRole(category.source, GanttRole.Task));
 
-        values.Task.forEach((categoryValue: PrimitiveValue, index: number) => {
+        const rowIndices: number[] = values.Task.map((_: PrimitiveValue, i: number) => i);
+        if (values.Order) {
+            const orderValues: PrimitiveValue[] = values.Order;
+            const compareOrder = (a: PrimitiveValue, b: PrimitiveValue): number => {
+                if (a === null || a === undefined) {
+                    return b === null || b === undefined ? 0 : 1;
+                }
+                if (b === null || b === undefined) {
+                    return -1;
+                }
+                if (typeof a === "number" && typeof b === "number") {
+                    return a - b;
+                }
+                return String(a).localeCompare(String(b), undefined, { numeric: true });
+            };
+            rowIndices.sort((a, b) => compareOrder(orderValues[a], orderValues[b]) || a - b);
+        }
+
+        rowIndices.forEach((index: number) => {
+            const categoryValue: PrimitiveValue = values.Task[index];
             const selectionBuilder: ISelectionIdBuilder = this.host
                 .createSelectionIdBuilder();
             if (taskCategory) {
@@ -2031,6 +2060,9 @@ export class Gantt implements IVisual {
         this.hasNotNullableDates = !!minDateTask && !!maxDateTask;
 
         let axisLength: number = 0;
+        this.effectiveDateType = null;
+        this.totalDays = null;
+        const fitToWidth: boolean = settings.dateType.fitToWidth.value;
         if (this.hasNotNullableDates && minDateTask?.start && maxDateTask?.end) {
             const startDate: Date = minDateTask.start;
             let endDate: Date = maxDateTask.end;
@@ -2039,12 +2071,26 @@ export class Gantt implements IVisual {
                 endDate = new Date(endDate.valueOf() + (24 * 60 * 60 * 1000));
             }
 
-            const dateTypeMilliseconds: number = Gantt.getDateType(DateType[settings.dateType.type.value.value as keyof typeof DateType]);
-            let ticks: number = Math.ceil(Math.round(endDate.valueOf() - startDate.valueOf()) / dateTypeMilliseconds);
-            ticks = ticks < 2 ? 2 : ticks;
+            this.totalDays = Math.round((endDate.valueOf() - startDate.valueOf()) / MillisecondsInADay);
 
-            axisLength = ticks * Gantt.DefaultTicksLength;
-            axisLength = this.scaleAxisLength(axisLength);
+            const spanMilliseconds: number = endDate.valueOf() - startDate.valueOf();
+            let ticks: number;
+
+            if (fitToWidth) {
+                const availableWidth: number = this.getAvailableAxisWidth(viewModel);
+                const maxTicks: number = Math.max(2, Math.floor(availableWidth / Gantt.FitTickWidth));
+                this.effectiveDateType = Gantt.getFittingDateType(spanMilliseconds, maxTicks);
+                ticks = Math.ceil(spanMilliseconds / Gantt.getDateType(this.effectiveDateType));
+                ticks = Math.min(Math.max(ticks, 2), maxTicks);
+                axisLength = availableWidth;
+            } else {
+                const dateTypeMilliseconds: number = Gantt.getDateType(DateType[settings.dateType.type.value.value as keyof typeof DateType]);
+                ticks = Math.ceil(Math.round(spanMilliseconds) / dateTypeMilliseconds);
+                ticks = ticks < 2 ? 2 : ticks;
+
+                axisLength = ticks * Gantt.DefaultTicksLength;
+                axisLength = this.scaleAxisLength(axisLength);
+            }
 
             const viewportIn: IViewport = {
                 height: this.viewport.height,
@@ -2057,7 +2103,9 @@ export class Gantt implements IVisual {
             this.renderAxis(xAxisProperties);
         }
 
-        axisLength = this.scaleAxisLength(axisLength);
+        if (!fitToWidth) {
+            axisLength = this.scaleAxisLength(axisLength);
+        }
 
         this.setDimension(groupedTasks, axisLength, settings, viewModel);
 
@@ -2067,12 +2115,72 @@ export class Gantt implements IVisual {
         this.updateElementsPositions(this.margin, viewModel);
         this.createMilestoneLine(groupedTasks, viewModel);
         this.renderReferenceLines(groupedTasks, viewModel);
+        this.renderTotalDays(axisLength);
 
-        if (this.formattingSettings.general.scrollToCurrentTime.value && this.hasNotNullableDates) {
+        if (this.formattingSettings.general.scrollToCurrentTime.value && this.hasNotNullableDates && !fitToWidth) {
             this.scrollToMilestoneLine(axisLength);
         }
 
         this.bindBehaviorOptions(tasks);
+    }
+
+    /**
+     * Width left for the time axis once the labels column and the resource labels are accounted for
+     */
+    private getAvailableAxisWidth(viewModel: GanttViewModel): number {
+        const settings = this.formattingSettings;
+        const taskLabelsWidth: number = settings.taskLabels.show.value
+            ? settings.taskLabels.taskLabelsGroup.general.width.value
+            : 0;
+        const groupShift: number = !settings.taskLabels.show.value && viewModel.isParentFilled ? Gantt.GroupLabelSize : 0;
+        const resourceWidth: number = settings.taskResource.show.value && settings.taskResource.position.value.value === ResourceLabelPosition.Right
+            ? Gantt.DefaultValues.ResourceWidth
+            : Gantt.DefaultValues.ResourceWidth / 2;
+
+        const reserved: number = this.margin.left + taskLabelsWidth + Gantt.SubtasksLeftMargin + groupShift + resourceWidth + Gantt.FitWidthPadding;
+        return Math.max(this.viewport.width - reserved, Gantt.FitTickWidth * 2);
+    }
+
+    /**
+     * Smallest axis unit for which the whole time span fits in the given amount of ticks
+     */
+    private static getFittingDateType(spanMilliseconds: number, maxTicks: number): DateType {
+        const candidates: DateType[] = [
+            DateType.Second, DateType.Minute, DateType.Hour, DateType.Day,
+            DateType.Week, DateType.Month, DateType.Quarter, DateType.Year
+        ];
+
+        return candidates.find(dateType => Math.ceil(spanMilliseconds / Gantt.getDateType(dateType)) <= maxTicks)
+            ?? DateType.Year;
+    }
+
+    private getActiveDateType(): DateType {
+        return this.effectiveDateType ?? DateType[this.formattingSettings.dateType.type.value.value as keyof typeof DateType];
+    }
+
+    private renderTotalDays(axisLength: number): void {
+        this.axisGroup.selectAll(Gantt.TotalDaysLabel.selectorName).remove();
+
+        const settings = this.formattingSettings.totalDays;
+        if (!settings.show.value || this.totalDays === null || !this.hasNotNullableDates) {
+            return;
+        }
+
+        const labelText: string = `${settings.text.value} ${this.totalDays}`.trim();
+
+        this.axisGroup
+            .append("text")
+            .classed(Gantt.TotalDaysLabel.className, true)
+            .attr("x", axisLength)
+            .attr("y", -Gantt.TotalDaysOffsetTop)
+            .attr("text-anchor", "end")
+            .style("fill", this.colorHelper.getHighContrastColor("foreground", settings.color.value.value))
+            .style("font-size", PixelConverter.toString(settings.fontSize.value))
+            .style("font-family", settings.fontFamily.value)
+            .style("font-weight", settings.bold.value ? "bold" : "normal")
+            .style("font-style", settings.italic.value ? "italic" : "normal")
+            .style("text-decoration", settings.underline.value ? "underline" : "none")
+            .text(labelText);
     }
 
     private bindBehaviorOptions(tasks: Task[]): void {
@@ -2183,7 +2291,7 @@ export class Gantt implements IVisual {
         viewportIn: IViewport,
         options: GanttCalculateScaleAndDomainOptions,
         metaDataColumn: DataViewMetadataColumn): IAxisProperties {
-        const dateType: DateType = DateType[this.formattingSettings.dateType.type.value.value as keyof typeof DateType];
+        const dateType: DateType = this.getActiveDateType();
         const cultureSelector: string = this.host.locale || "";
         const xAxisDateFormatter: IValueFormatter = ValueFormatter.create({
             format: Gantt.DefaultValues.DateFormatStrings[dateType],
@@ -4089,8 +4197,21 @@ export class Gantt implements IVisual {
             ? lastTaskGroup.index + lastTaskGroup.layers.size
             : tasks.length;
         const y2: number = this.getMilestoneLineLength(tasksTotal, viewModel);
-        const lineSettings: LineContainerItem = this.formattingSettings.milestones.lineGroup;
-        const color: string = this.colorHelper.getHighContrastColor("foreground", lineSettings.lineColor.value.value);
+        const refSettings = this.formattingSettings.referenceLine;
+        const lineColor: string = this.colorHelper.getHighContrastColor("foreground", refSettings.lineColor.value.value);
+        const labelColor: string = this.colorHelper.getHighContrastColor("foreground", refSettings.labelColor.value.value);
+        const lineWidth: number = refSettings.lineWidth.value;
+        let dashArray: string;
+        switch (<ReferenceLineType>refSettings.lineType.value.value) {
+            case ReferenceLineType.Dotted:
+                dashArray = `1,${lineWidth + 2}`;
+                break;
+            case ReferenceLineType.Dashed:
+                dashArray = `${lineWidth * 4},${lineWidth * 2}`;
+                break;
+            default:
+                dashArray = "none";
+        }
         const items = Array.from(references.values());
 
         this.chartGroup
@@ -4103,9 +4224,10 @@ export class Gantt implements IVisual {
             .attr("x2", item => Gantt.TimeScale(item.date))
             .attr("y1", Gantt.MilestoneTop)
             .attr("y2", y2)
-            .style("stroke", color)
-            .style("stroke-width", 2)
-            .style("stroke-opacity", lineSettings.lineOpacity.value / 100);
+            .style("stroke", lineColor)
+            .style("stroke-width", lineWidth)
+            .style("stroke-linecap", refSettings.lineType.value.value === ReferenceLineType.Dotted ? "round" : "butt")
+            .style("stroke-dasharray", dashArray);
 
         this.chartGroup
             .selectAll<SVGTextElement, { date: Date, label: string }>(Gantt.ReferenceLineLabel.selectorName)
@@ -4113,10 +4235,14 @@ export class Gantt implements IVisual {
             .enter()
             .append("text")
             .classed(Gantt.ReferenceLineLabel.className, true)
-            .attr("x", item => Gantt.TimeScale(item.date) + 4)
-            .attr("y", Gantt.MilestoneTop + 12)
-            .style("fill", color)
-            .style("font-size", PixelConverter.toString(12))
+            .attr("x", item => Gantt.TimeScale(item.date) + lineWidth + 2)
+            .attr("y", Gantt.MilestoneTop + refSettings.fontSize.value)
+            .style("fill", labelColor)
+            .style("font-size", PixelConverter.toString(refSettings.fontSize.value))
+            .style("font-family", refSettings.fontFamily.value)
+            .style("font-weight", refSettings.bold.value ? "bold" : "normal")
+            .style("font-style", refSettings.italic.value ? "italic" : "normal")
+            .style("text-decoration", refSettings.underline.value ? "underline" : "none")
             .style("pointer-events", "none")
             .text(item => item.label);
     }

@@ -29,6 +29,12 @@ export class DateTypeCardSettings extends CompositeCard implements ISetHighContr
         value: true,
     });
 
+    public fitToWidth = new ToggleSwitch({
+        name: "fitToWidth",
+        displayNameKey: "Visual_DateType_FitToWidth",
+        value: false,
+    });
+
     public todayColor = new ColorPicker({
         name: "todayColor",
         displayNameKey: "Visual_DateType_TodayColor",
@@ -51,7 +57,7 @@ export class DateTypeCardSettings extends CompositeCard implements ISetHighContr
         name: "dateTypeGeneralGroup",
         displayName: "General",
         displayNameKey: "Visual_General",
-        slices: [this.type, this.showTodayLine, this.todayColor, this.axisColor, this.axisTextColor],
+        slices: [this.type, this.fitToWidth, this.showTodayLine, this.todayColor, this.axisColor, this.axisTextColor],
     });
 
     public axisFontSize = new NumUpDown({

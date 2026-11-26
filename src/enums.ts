@@ -60,9 +60,16 @@ export enum GanttRole {
     ExtraInformation = "ExtraInformation",
     ReferenceDate = "ReferenceDate",
     ReferenceLabel = "ReferenceLabel",
+    Order = "Order",
 }
 
 export enum MilestoneLineType {
     Dotted = "Dotted",
     Solid = "Solid"
+}
+
+export enum ReferenceLineType {
+    Solid = "Solid",
+    Dotted = "Dotted",
+    Dashed = "Dashed"
 }

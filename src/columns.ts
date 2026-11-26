@@ -108,4 +108,5 @@ export class GanttColumns<T> {
     public Resource: T | null = null;
     public ExtraInformation: T | null = null;
     public Milestones: T | null = null;
+    public Order: T | null = null;
 }

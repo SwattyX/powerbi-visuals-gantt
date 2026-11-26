@@ -4,7 +4,7 @@ import ILocalizedItemMember = formattingSettingsInterfaces.ILocalizedItemMember;
 import { legendInterfaces } from "powerbi-visuals-utils-chartutils";
 import LegendPosition = legendInterfaces.LegendPosition;
 
-import { MilestoneLineType, MilestoneShape } from "../enums";
+import { MilestoneLineType, MilestoneShape, ReferenceLineType } from "../enums";
 import { DateType } from "../enums";
 import { ResourceLabelPosition } from "../enums";
 import { DurationUnit } from "../enums";
@@ -68,4 +68,10 @@ export const resourcePositionOptions: ILocalizedItemMember[] = [
 export const milestoneLineTypes: ILocalizedItemMember[] = [
     { displayNameKey: "Visual_Milestones_LineType_Dotted", value: MilestoneLineType.Dotted },
     { displayNameKey: "Visual_Milestones_LineType_Solid", value: MilestoneLineType.Solid },
+];
+
+export const referenceLineTypes: ILocalizedItemMember[] = [
+    { displayNameKey: "Visual_Milestones_LineType_Solid", value: ReferenceLineType.Solid },
+    { displayNameKey: "Visual_Milestones_LineType_Dotted", value: ReferenceLineType.Dotted },
+    { displayNameKey: "Visual_ReferenceLine_LineType_Dashed", value: ReferenceLineType.Dashed },
 ];
