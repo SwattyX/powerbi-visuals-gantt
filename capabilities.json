@@ -75,6 +75,16 @@
             "displayName": "Milestones",
             "displayNameKey": "Milestones",
             "kind": "Grouping"
+        },
+        {
+            "name": "ReferenceDate",
+            "displayName": "Reference Date",
+            "kind": "Grouping"
+        },
+        {
+            "name": "ReferenceLabel",
+            "displayName": "Reference Label",
+            "kind": "Grouping"
         }
     ],
     "dataViewMappings": [
@@ -280,6 +290,16 @@
                         {
                             "for": {
                                 "in": "Milestones"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "ReferenceDate"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "ReferenceLabel"
                             }
                         }
                     ]

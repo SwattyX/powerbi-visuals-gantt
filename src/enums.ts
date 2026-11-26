@@ -58,6 +58,8 @@ export enum GanttRole {
     Resource = "Resource",
     Milestones = "Milestones",
     ExtraInformation = "ExtraInformation",
+    ReferenceDate = "ReferenceDate",
+    ReferenceLabel = "ReferenceLabel",
 }
 
 export enum MilestoneLineType {

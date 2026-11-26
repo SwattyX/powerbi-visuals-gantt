@@ -232,6 +232,8 @@ export class Gantt implements IVisual {
     private static ClassName: ClassAndSelector = createClassAndSelector("gantt");
     private static Chart: ClassAndSelector = createClassAndSelector("chart");
     private static ChartLine: ClassAndSelector = createClassAndSelector("chart-line");
+    private static ReferenceLine: ClassAndSelector = createClassAndSelector("reference-line");
+    private static ReferenceLineLabel: ClassAndSelector = createClassAndSelector("reference-line-label");
     private static Body: ClassAndSelector = createClassAndSelector("gantt-body");
     private static AxisGroup: ClassAndSelector = createClassAndSelector("axis");
     private static AxisBackground: ClassAndSelector = createClassAndSelector("axis-background");
@@ -621,6 +623,14 @@ export class Gantt implements IVisual {
 
         this.chartGroup
             .selectAll(Gantt.ChartLine.selectorName)
+            .remove();
+
+        this.chartGroup
+            .selectAll(Gantt.ReferenceLine.selectorName)
+            .remove();
+
+        this.chartGroup
+            .selectAll(Gantt.ReferenceLineLabel.selectorName)
             .remove();
 
         this.chartGroup
@@ -2056,6 +2066,7 @@ export class Gantt implements IVisual {
         this.updateTaskLabels(groupedTasks, settings.taskLabels.taskLabelsGroup.general.width.value, viewModel);
         this.updateElementsPositions(this.margin, viewModel);
         this.createMilestoneLine(groupedTasks, viewModel);
+        this.renderReferenceLines(groupedTasks, viewModel);
 
         if (this.formattingSettings.general.scrollToCurrentTime.value && this.hasNotNullableDates) {
             this.scrollToMilestoneLine(axisLength);
@@ -4043,6 +4054,71 @@ export class Gantt implements IVisual {
 
     private getMilestoneLineLength(numOfTasks: number, viewModel: GanttViewModel): number {
         return numOfTasks * ((this.formattingSettings.taskConfig.height.value || DefaultChartLineHeight) + (1 + numOfTasks) * this.getResourceLabelTopMargin(viewModel) / 2);
+    }
+
+    /**
+     * Draws a vertical line for each value of the "Reference Date" field, labeled with the "Reference Label" field of the same row.
+     */
+    private renderReferenceLines(tasks: GroupedTask[], viewModel: GanttViewModel): void {
+        this.chartGroup.selectAll(Gantt.ReferenceLine.selectorName).remove();
+        this.chartGroup.selectAll(Gantt.ReferenceLineLabel.selectorName).remove();
+
+        const categories = viewModel.dataView.categorical?.categories ?? [];
+        const dateCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceDate));
+        if (!dateCategory || !this.hasNotNullableDates || !tasks.length) {
+            return;
+        }
+        const labelCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceLabel));
+
+        const references = new Map<string, { date: Date, label: string }>();
+        dateCategory.values.forEach((value, index) => {
+            if (value === null || value === undefined) {
+                return;
+            }
+            const date: Date = value instanceof Date ? value : new Date(<string | number>value);
+            if (isNaN(date.getTime())) {
+                return;
+            }
+            const rawLabel = labelCategory?.values[index];
+            const label: string = rawLabel === null || rawLabel === undefined ? "" : String(rawLabel);
+            references.set(`${date.getTime()}|${label}`, { date, label });
+        });
+
+        const lastTaskGroup: GroupedTask = tasks[tasks.length - 1];
+        const tasksTotal: number = lastTaskGroup.layers.size
+            ? lastTaskGroup.index + lastTaskGroup.layers.size
+            : tasks.length;
+        const y2: number = this.getMilestoneLineLength(tasksTotal, viewModel);
+        const lineSettings: LineContainerItem = this.formattingSettings.milestones.lineGroup;
+        const color: string = this.colorHelper.getHighContrastColor("foreground", lineSettings.lineColor.value.value);
+        const items = Array.from(references.values());
+
+        this.chartGroup
+            .selectAll<SVGLineElement, { date: Date, label: string }>(Gantt.ReferenceLine.selectorName)
+            .data(items)
+            .enter()
+            .append("line")
+            .classed(Gantt.ReferenceLine.className, true)
+            .attr("x1", item => Gantt.TimeScale(item.date))
+            .attr("x2", item => Gantt.TimeScale(item.date))
+            .attr("y1", Gantt.MilestoneTop)
+            .attr("y2", y2)
+            .style("stroke", color)
+            .style("stroke-width", 2)
+            .style("stroke-opacity", lineSettings.lineOpacity.value / 100);
+
+        this.chartGroup
+            .selectAll<SVGTextElement, { date: Date, label: string }>(Gantt.ReferenceLineLabel.selectorName)
+            .data(items.filter(item => item.label))
+            .enter()
+            .append("text")
+            .classed(Gantt.ReferenceLineLabel.className, true)
+            .attr("x", item => Gantt.TimeScale(item.date) + 4)
+            .attr("y", Gantt.MilestoneTop + 12)
+            .style("fill", color)
+            .style("font-size", PixelConverter.toString(12))
+            .style("pointer-events", "none")
+            .text(item => item.label);
     }
 
     public static downgradeDurationUnitIfNeeded(tasks: Task[], durationUnit: DurationUnit) {
