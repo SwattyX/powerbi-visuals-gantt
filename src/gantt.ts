@@ -205,6 +205,7 @@ export class SortingOptions {
 interface ParentBlock {
     startRow: number;
     endRow: number;
+    firstChildRow?: number;
     start: Date | null;
     end: Date | null;
 }
@@ -2264,6 +2265,9 @@ export class Gantt implements IVisual {
                 blocks.set(group.name, current);
                 extend(current, group.tasks);
             } else if (current && group.tasks[0]?.parent) {
+                if (current.firstChildRow === undefined) {
+                    current.firstChildRow = group.index;
+                }
                 current.endRow = group.index + span(group);
                 extend(current, group.tasks);
             }
@@ -4298,7 +4302,7 @@ export class Gantt implements IVisual {
             references.set(`${parentName}|${date.getTime()}|${label}`, {
                 date,
                 label,
-                y1: block.startRow * rowHeight + Gantt.MilestoneTop,
+                y1: (block.firstChildRow ?? block.startRow) * rowHeight + Gantt.MilestoneTop,
                 y2: block.endRow * rowHeight
             });
         });
