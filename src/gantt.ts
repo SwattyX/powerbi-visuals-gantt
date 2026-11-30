@@ -27,7 +27,7 @@
 import "./../style/gantt.less";
 
 import "d3-transition";
-import { BaseType, select as d3Select, Selection as d3Selection } from "d3-selection";
+import { BaseType, pointer as d3Pointer, select as d3Select, Selection as d3Selection } from "d3-selection";
 import { ScaleTime as d3TimeScale } from "d3-scale";
 import {
     timeDay as d3TimeDay,
@@ -314,6 +314,8 @@ export class Gantt implements IVisual {
     private static TotalDaysLabel: ClassAndSelector = createClassAndSelector("total-days-label");
     private static SlaLabel: ClassAndSelector = createClassAndSelector("sla-label");
     private static SlaLeftMargin: number = 10;
+    private static HoverDateText: ClassAndSelector = createClassAndSelector("hover-date-text");
+    private static HoverDateLine: ClassAndSelector = createClassAndSelector("hover-date-line");
     private static DefaultDuration: number = 250;
     private static TaskLineCoordinateX: number = 15;
     private static AxisLabelClip: number = 40;
@@ -498,6 +500,7 @@ export class Gantt implements IVisual {
             .attr("fill", "transparent");
 
         this.handleTaskLabelResize();
+        this.initHoverDate();
 
         this.lineGroup
             .append("rect")
@@ -530,6 +533,75 @@ export class Gantt implements IVisual {
                 this.collapseAllGroup.attr("transform", SVGManipulations.translate(scrollLeft, scrollTop));
             }
         }, false);
+    }
+
+    /**
+     * Shows the date under the pointer above the time axis while hovering the chart
+     */
+    private initHoverDate(): void {
+        const hoverText = this.axisGroup
+            .append("text")
+            .classed(Gantt.HoverDateText.className, true)
+            .attr("text-anchor", "middle")
+            .attr("y", -4)
+            .style("pointer-events", "none")
+            .style("display", "none");
+
+        const hoverLine = this.chartGroup
+            .append("line")
+            .classed(Gantt.HoverDateLine.className, true)
+            .attr("y1", 0)
+            .style("pointer-events", "none")
+            .style("display", "none");
+
+        const hide = (): void => {
+            hoverText.style("display", "none");
+            hoverLine.style("display", "none");
+        };
+
+        this.ganttDiv
+            .on("mousemove.hoverDate", (event: MouseEvent) => {
+                const settings = this.formattingSettings?.hoverDate;
+                const chartNode = this.chartGroup.node();
+                if (!settings?.show.value || !this.hasNotNullableDates || !Gantt.TimeScale || !chartNode) {
+                    hide();
+                    return;
+                }
+                const x: number = d3Pointer(event, chartNode)[0];
+                const [rangeStart, rangeEnd] = Gantt.TimeScale.range();
+                if (x < rangeStart || x > rangeEnd) {
+                    hide();
+                    return;
+                }
+
+                const date: Date = Gantt.TimeScale.invert(x);
+                const formatter: IValueFormatter = ValueFormatter.create({ format: settings.dateFormat.value || "dd/MM/yyyy" });
+                const color: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
+                hoverText
+                    .attr("x", x)
+                    .style("display", null)
+                    .style("fill", color)
+                    .style("font-size", PixelConverter.toString(settings.fontSize.value))
+                    .style("font-family", settings.fontFamily.value)
+                    .style("font-weight", settings.bold.value ? "bold" : "normal")
+                    .style("font-style", settings.italic.value ? "italic" : "normal")
+                    .style("text-decoration", settings.underline.value ? "underline" : "none")
+                    .text(formatter.format(date));
+
+                if (settings.showLine.value) {
+                    hoverLine
+                        .attr("x1", x)
+                        .attr("x2", x)
+                        .attr("y2", this.ganttDiv.node()?.scrollHeight ?? 0)
+                        .style("display", null)
+                        .style("stroke", color)
+                        .style("stroke-width", 1)
+                        .style("stroke-opacity", 0.5);
+                } else {
+                    hoverLine.style("display", "none");
+                }
+            })
+            .on("mouseleave.hoverDate", hide);
     }
 
     private handleTaskLabelResize() {
