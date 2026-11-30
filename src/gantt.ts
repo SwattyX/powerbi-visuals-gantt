@@ -1074,7 +1074,7 @@ export class Gantt implements IVisual {
 
         const rowIndices: number[] = values.Task.map((_: PrimitiveValue, i: number) => i);
         this.hasCustomOrder = !!(values.Order || values.ParentOrder);
-        const compareOrder = (a: PrimitiveValue, b: PrimitiveValue): number => {
+        const compareOrder = (a: PrimitiveValue | null, b: PrimitiveValue | null): number => {
             if (a === null || a === undefined) {
                 return b === null || b === undefined ? 0 : 1;
             }
@@ -1088,17 +1088,17 @@ export class Gantt implements IVisual {
         };
 
         // Each parent takes the smallest "Parent Order" among its rows, so its rows stay together
-        const parentRank = new Map<string, PrimitiveValue>();
+        const parentRank = new Map<string, PrimitiveValue | null>();
         if (values.ParentOrder && values.Parent) {
             values.Parent.forEach((parent: PrimitiveValue, i: number) => {
                 const key: string = String(parent ?? "");
-                const current: PrimitiveValue | undefined = parentRank.get(key);
+                const current: PrimitiveValue | null | undefined = parentRank.get(key);
                 if (current === undefined || compareOrder(values.ParentOrder[i], current) < 0) {
                     parentRank.set(key, values.ParentOrder[i]);
                 }
             });
         }
-        const getParentRank = (i: number): PrimitiveValue =>
+        const getParentRank = (i: number): PrimitiveValue | null =>
             values.ParentOrder ? (values.Parent ? parentRank.get(String(values.Parent[i] ?? "")) ?? null : values.ParentOrder[i]) : null;
 
         if (values.Order || values.ParentOrder) {
