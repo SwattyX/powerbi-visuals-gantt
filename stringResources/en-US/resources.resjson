@@ -135,6 +135,7 @@
 	"Visual_TotalDays": "Total days",
 	"Visual_TotalDays_Text": "Text",
 	"Visual_DateType_FitToWidth": "Fit to width (auto scale)",
+	"Visual_DateType_RightSpacing": "Right spacing (px)",
 	"Visual_ExpandCollapse": "Expand/Collapse button",
 	"Visual_NestedLabels": "Nested labels",
 	"Visual_Customize": "Customize",

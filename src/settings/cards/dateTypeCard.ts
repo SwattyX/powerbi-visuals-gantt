@@ -35,6 +35,16 @@ export class DateTypeCardSettings extends CompositeCard implements ISetHighContr
         value: false,
     });
 
+    public rightSpacing = new NumUpDown({
+        name: "rightSpacing",
+        displayNameKey: "Visual_DateType_RightSpacing",
+        value: 100,
+        options: {
+            minValue: { value: 0, type: ValidatorType.Min },
+            maxValue: { value: 500, type: ValidatorType.Max },
+        },
+    });
+
     public todayColor = new ColorPicker({
         name: "todayColor",
         displayNameKey: "Visual_DateType_TodayColor",
@@ -57,7 +67,7 @@ export class DateTypeCardSettings extends CompositeCard implements ISetHighContr
         name: "dateTypeGeneralGroup",
         displayName: "General",
         displayNameKey: "Visual_General",
-        slices: [this.type, this.fitToWidth, this.showTodayLine, this.todayColor, this.axisColor, this.axisTextColor],
+        slices: [this.type, this.fitToWidth, this.rightSpacing, this.showTodayLine, this.todayColor, this.axisColor, this.axisTextColor],
     });
 
     public axisFontSize = new NumUpDown({

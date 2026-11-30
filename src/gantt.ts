@@ -202,6 +202,13 @@ export class SortingOptions {
     sortingDirection?: SortDirection;
 }
 
+interface ParentBlock {
+    startRow: number;
+    endRow: number;
+    start: Date | null;
+    end: Date | null;
+}
+
 interface CreateTaskDto {
     values: GanttColumns<any>;
     index: number;
@@ -302,8 +309,6 @@ export class Gantt implements IVisual {
     private static ResourceLabelDefaultDivisionCoefficient: number = 1.5;
     private static DefaultTicksLength: number = 50;
     private static FitTickWidth: number = 70;
-    private static FitWidthPadding: number = 25;
-    private static TotalDaysOffsetTop: number = 4;
     private static TotalDaysLabel: ClassAndSelector = createClassAndSelector("total-days-label");
     private static DefaultDuration: number = 250;
     private static TaskLineCoordinateX: number = 15;
@@ -353,7 +358,6 @@ export class Gantt implements IVisual {
 
     private margin: IMargin = Gantt.DefaultMargin;
     private effectiveDateType: DateType | null = null;
-    private totalDays: number | null = null;
 
     // Stays undefined until the first update() that produces a view model succeeds.
     private viewModel: GanttViewModel | undefined;
@@ -639,7 +643,7 @@ export class Gantt implements IVisual {
             .selectAll(Gantt.ReferenceLineLabel.selectorName)
             .remove();
 
-        this.axisGroup
+        this.chartGroup
             .selectAll(Gantt.TotalDaysLabel.selectorName)
             .remove();
 
@@ -2061,7 +2065,6 @@ export class Gantt implements IVisual {
 
         let axisLength: number = 0;
         this.effectiveDateType = null;
-        this.totalDays = null;
         const fitToWidth: boolean = settings.dateType.fitToWidth.value;
         if (this.hasNotNullableDates && minDateTask?.start && maxDateTask?.end) {
             const startDate: Date = minDateTask.start;
@@ -2070,8 +2073,6 @@ export class Gantt implements IVisual {
             if (startDate.toString() === endDate.toString()) {
                 endDate = new Date(endDate.valueOf() + (24 * 60 * 60 * 1000));
             }
-
-            this.totalDays = Math.round((endDate.valueOf() - startDate.valueOf()) / MillisecondsInADay);
 
             const spanMilliseconds: number = endDate.valueOf() - startDate.valueOf();
             let ticks: number;
@@ -2115,7 +2116,7 @@ export class Gantt implements IVisual {
         this.updateElementsPositions(this.margin, viewModel);
         this.createMilestoneLine(groupedTasks, viewModel);
         this.renderReferenceLines(groupedTasks, viewModel);
-        this.renderTotalDays(axisLength);
+        this.renderTotalDays(groupedTasks, viewModel);
 
         if (this.formattingSettings.general.scrollToCurrentTime.value && this.hasNotNullableDates && !fitToWidth) {
             this.scrollToMilestoneLine(axisLength);
@@ -2133,11 +2134,7 @@ export class Gantt implements IVisual {
             ? settings.taskLabels.taskLabelsGroup.general.width.value
             : 0;
         const groupShift: number = !settings.taskLabels.show.value && viewModel.isParentFilled ? Gantt.GroupLabelSize : 0;
-        const resourceWidth: number = settings.taskResource.show.value && settings.taskResource.position.value.value === ResourceLabelPosition.Right
-            ? Gantt.DefaultValues.ResourceWidth
-            : Gantt.DefaultValues.ResourceWidth / 2;
-
-        const reserved: number = this.margin.left + taskLabelsWidth + Gantt.SubtasksLeftMargin + groupShift + resourceWidth + Gantt.FitWidthPadding;
+        const reserved: number = this.margin.left + taskLabelsWidth + Gantt.SubtasksLeftMargin + groupShift + settings.dateType.rightSpacing.value;
         return Math.max(this.viewport.width - reserved, Gantt.FitTickWidth * 2);
     }
 
@@ -2158,29 +2155,87 @@ export class Gantt implements IVisual {
         return this.effectiveDateType ?? DateType[this.formattingSettings.dateType.type.value.value as keyof typeof DateType];
     }
 
-    private renderTotalDays(axisLength: number): void {
-        this.axisGroup.selectAll(Gantt.TotalDaysLabel.selectorName).remove();
+    private renderTotalDays(groupedTasks: GroupedTask[], viewModel: GanttViewModel): void {
+        this.chartGroup.selectAll(Gantt.TotalDaysLabel.selectorName).remove();
 
         const settings = this.formattingSettings.totalDays;
-        if (!settings.show.value || this.totalDays === null || !this.hasNotNullableDates) {
+        if (!settings.show.value || !this.hasNotNullableDates) {
             return;
         }
 
-        const labelText: string = `${settings.text.value} ${this.totalDays}`.trim();
+        const blocks = this.getParentBlocks(groupedTasks);
+        const rowHeight: number = this.getRowHeight(viewModel);
+        const textColor: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
 
-        this.axisGroup
-            .append("text")
-            .classed(Gantt.TotalDaysLabel.className, true)
-            .attr("x", axisLength)
-            .attr("y", -Gantt.TotalDaysOffsetTop)
-            .attr("text-anchor", "end")
-            .style("fill", this.colorHelper.getHighContrastColor("foreground", settings.color.value.value))
-            .style("font-size", PixelConverter.toString(settings.fontSize.value))
-            .style("font-family", settings.fontFamily.value)
-            .style("font-weight", settings.bold.value ? "bold" : "normal")
-            .style("font-style", settings.italic.value ? "italic" : "normal")
-            .style("text-decoration", settings.underline.value ? "underline" : "none")
-            .text(labelText);
+        blocks.forEach(block => {
+            if (!block.start || !block.end) {
+                return;
+            }
+            const days: number = Math.round((block.end.valueOf() - block.start.valueOf()) / MillisecondsInADay);
+            const labelText: string = `${settings.text.value} ${days}`.trim();
+
+            this.chartGroup
+                .append("text")
+                .classed(Gantt.TotalDaysLabel.className, true)
+                .attr("x", (Gantt.TimeScale(block.start) + Gantt.TimeScale(block.end)) / 2)
+                .attr("y", block.startRow * rowHeight + rowHeight / 2)
+                .attr("text-anchor", "middle")
+                .attr("dominant-baseline", "middle")
+                .style("fill", textColor)
+                .style("font-size", PixelConverter.toString(settings.fontSize.value))
+                .style("font-family", settings.fontFamily.value)
+                .style("font-weight", settings.bold.value ? "bold" : "normal")
+                .style("font-style", settings.italic.value ? "italic" : "normal")
+                .style("text-decoration", settings.underline.value ? "underline" : "none")
+                .style("pointer-events", "none")
+                .text(labelText);
+        });
+    }
+
+    private getRowHeight(viewModel: GanttViewModel): number {
+        return (this.formattingSettings.taskConfig.height.value || DefaultChartLineHeight) + this.getResourceLabelTopMargin(viewModel);
+    }
+
+    /**
+     * Rows and date range covered by each "Principal" (parent) with its visible children.
+     * When there are no parents, a single block covers the whole chart (keyed by "").
+     */
+    private getParentBlocks(groupedTasks: GroupedTask[]): Map<string, ParentBlock> {
+        const blocks = new Map<string, ParentBlock>();
+        const span = (group: GroupedTask): number => group.layers.size || 1;
+        const datesOf = (tasks: Task[]): Task[] => tasks.flatMap(t => [t, ...(t.children ?? [])]);
+        const extend = (block: ParentBlock, tasks: Task[]): void => {
+            datesOf(tasks).forEach(t => {
+                if (t.start && (!block.start || t.start < block.start)) {
+                    block.start = t.start;
+                }
+                if (t.end && (!block.end || t.end > block.end)) {
+                    block.end = t.end;
+                }
+            });
+        };
+
+        let current: ParentBlock | null = null;
+        groupedTasks.forEach(group => {
+            const isParent = group.tasks.some(t => t.children && t.children.length);
+            if (isParent) {
+                current = { startRow: group.index, endRow: group.index + span(group), start: null, end: null };
+                blocks.set(group.name, current);
+                extend(current, group.tasks);
+            } else if (current && group.tasks[0]?.parent) {
+                current.endRow = group.index + span(group);
+                extend(current, group.tasks);
+            }
+        });
+
+        if (!blocks.size && groupedTasks.length) {
+            const last = groupedTasks[groupedTasks.length - 1];
+            const whole: ParentBlock = { startRow: 0, endRow: last.index + span(last), start: null, end: null };
+            groupedTasks.forEach(group => extend(whole, group.tasks));
+            blocks.set("", whole);
+        }
+
+        return blocks;
     }
 
     private bindBehaviorOptions(tasks: Task[]): void {
@@ -2338,11 +2393,7 @@ export class Gantt implements IVisual {
         const fullResourceLabelMargin = totalRows * this.getResourceLabelTopMargin(viewModel);
         let widthBeforeConversion = this.margin.left + settings.taskLabels.taskLabelsGroup.general.width.value + axisLength;
 
-        if (settings.taskResource.show.value && settings.taskResource.position.value.value === ResourceLabelPosition.Right) {
-            widthBeforeConversion += Gantt.DefaultValues.ResourceWidth;
-        } else {
-            widthBeforeConversion += Gantt.DefaultValues.ResourceWidth / 2;
-        }
+        widthBeforeConversion += settings.dateType.rightSpacing.value;
 
         const height = PixelConverter.toString(totalRows * (settings.taskConfig.height.value || DefaultChartLineHeight) + this.margin.top + fullResourceLabelMargin);
         const width = PixelConverter.toString(widthBeforeConversion);
@@ -4178,7 +4229,12 @@ export class Gantt implements IVisual {
         }
         const labelCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceLabel));
 
-        const references = new Map<string, { date: Date, label: string }>();
+        const parentCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.Parent));
+        const blocks = this.getParentBlocks(tasks);
+        const wholeChart = Array.from(blocks.values());
+        const rowHeight: number = this.getRowHeight(viewModel);
+
+        const references = new Map<string, { date: Date, label: string, y1: number, y2: number }>();
         dateCategory.values.forEach((value, index) => {
             if (value === null || value === undefined) {
                 return;
@@ -4189,14 +4245,22 @@ export class Gantt implements IVisual {
             }
             const rawLabel = labelCategory?.values[index];
             const label: string = rawLabel === null || rawLabel === undefined ? "" : String(rawLabel);
-            references.set(`${date.getTime()}|${label}`, { date, label });
+            const rawParent = parentCategory?.values[index];
+            const parentName: string = rawParent === null || rawParent === undefined ? "" : String(rawParent);
+            const block: ParentBlock | undefined = blocks.get(parentName)
+                ?? (wholeChart.length
+                    ? { startRow: wholeChart[0].startRow, endRow: wholeChart[wholeChart.length - 1].endRow, start: null, end: null }
+                    : undefined);
+            if (!block) {
+                return;
+            }
+            references.set(`${parentName}|${date.getTime()}|${label}`, {
+                date,
+                label,
+                y1: block.startRow * rowHeight + Gantt.MilestoneTop,
+                y2: block.endRow * rowHeight
+            });
         });
-
-        const lastTaskGroup: GroupedTask = tasks[tasks.length - 1];
-        const tasksTotal: number = lastTaskGroup.layers.size
-            ? lastTaskGroup.index + lastTaskGroup.layers.size
-            : tasks.length;
-        const y2: number = this.getMilestoneLineLength(tasksTotal, viewModel);
         const refSettings = this.formattingSettings.referenceLine;
         const lineColor: string = this.colorHelper.getHighContrastColor("foreground", refSettings.lineColor.value.value);
         const labelColor: string = this.colorHelper.getHighContrastColor("foreground", refSettings.labelColor.value.value);
@@ -4213,30 +4277,31 @@ export class Gantt implements IVisual {
                 dashArray = "none";
         }
         const items = Array.from(references.values());
+        type RefItem = { date: Date, label: string, y1: number, y2: number };
 
         this.chartGroup
-            .selectAll<SVGLineElement, { date: Date, label: string }>(Gantt.ReferenceLine.selectorName)
+            .selectAll<SVGLineElement, RefItem>(Gantt.ReferenceLine.selectorName)
             .data(items)
             .enter()
             .append("line")
             .classed(Gantt.ReferenceLine.className, true)
             .attr("x1", item => Gantt.TimeScale(item.date))
             .attr("x2", item => Gantt.TimeScale(item.date))
-            .attr("y1", Gantt.MilestoneTop)
-            .attr("y2", y2)
+            .attr("y1", item => item.y1)
+            .attr("y2", item => item.y2)
             .style("stroke", lineColor)
             .style("stroke-width", lineWidth)
             .style("stroke-linecap", refSettings.lineType.value.value === ReferenceLineType.Dotted ? "round" : "butt")
             .style("stroke-dasharray", dashArray);
 
         this.chartGroup
-            .selectAll<SVGTextElement, { date: Date, label: string }>(Gantt.ReferenceLineLabel.selectorName)
+            .selectAll<SVGTextElement, RefItem>(Gantt.ReferenceLineLabel.selectorName)
             .data(items.filter(item => item.label))
             .enter()
             .append("text")
             .classed(Gantt.ReferenceLineLabel.className, true)
             .attr("x", item => Gantt.TimeScale(item.date) + lineWidth + 2)
-            .attr("y", Gantt.MilestoneTop + refSettings.fontSize.value)
+            .attr("y", item => item.y1 + refSettings.fontSize.value)
             .style("fill", labelColor)
             .style("font-size", PixelConverter.toString(refSettings.fontSize.value))
             .style("font-family", refSettings.fontFamily.value)

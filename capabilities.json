@@ -921,6 +921,11 @@
                         "bool": true
                     }
                 },
+                "rightSpacing": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
                 "todayColor": {
                     "type": {
                         "fill": {
