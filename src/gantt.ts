@@ -605,17 +605,24 @@ export class Gantt implements IVisual {
     }
 
     private formatHoverDate(date: Date, format: string): string {
-        const locale: string | undefined = this.host?.locale || undefined;
+        const hostLocale: string | undefined = this.host?.locale || undefined;
+        const part = (options: Intl.DateTimeFormatOptions): string => {
+            try {
+                return date.toLocaleString(hostLocale?.replace("_", "-"), options).replace(".", "");
+            } catch {
+                return date.toLocaleString(undefined, options).replace(".", "");
+            }
+        };
         const pad = (value: number, length: number = 2): string => String(value).padStart(length, "0");
         const tokens: { [token: string]: () => string } = {
             yyyy: () => pad(date.getFullYear(), 4),
             yy: () => pad(date.getFullYear() % 100),
-            MMMM: () => date.toLocaleString(locale, { month: "long" }),
-            MMM: () => date.toLocaleString(locale, { month: "short" }).replace(".", ""),
+            MMMM: () => part({ month: "long" }),
+            MMM: () => part({ month: "short" }),
             MM: () => pad(date.getMonth() + 1),
             M: () => String(date.getMonth() + 1),
-            dddd: () => date.toLocaleString(locale, { weekday: "long" }),
-            ddd: () => date.toLocaleString(locale, { weekday: "short" }).replace(".", ""),
+            dddd: () => part({ weekday: "long" }),
+            ddd: () => part({ weekday: "short" }),
             dd: () => pad(date.getDate()),
             d: () => String(date.getDate()),
             HH: () => pad(date.getHours()),
@@ -2313,7 +2320,7 @@ export class Gantt implements IVisual {
             if (!block.start || !block.end) {
                 return;
             }
-            const days: number = Math.round((block.end.valueOf() - block.start.valueOf()) / MillisecondsInADay);
+            const days: number = Math.trunc((block.end.valueOf() - block.start.valueOf()) / MillisecondsInADay);
             const labelText: string = `${settings.text.value} ${days}`.trim();
 
             this.chartGroup
