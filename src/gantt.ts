@@ -566,39 +566,25 @@ export class Gantt implements IVisual {
             getHoverLine().style("display", "none");
         };
 
-        const debug = (message: string): void => {
-            getHoverText()
-                .attr("x", 60)
-                .style("display", null)
-                .style("fill", "red")
-                .style("font-size", "12px")
-                .text(message);
-        };
-
         this.ganttDiv
             .on("mousemove.hoverDate", (event: MouseEvent) => {
               try {
                 const settings = this.formattingSettings?.hoverDate;
                 const chartNode = this.chartGroup.node();
                 if (!settings?.show.value || !this.hasNotNullableDates || !Gantt.TimeScale || !chartNode) {
-                    debug(`DBG show=${settings?.show.value} dates=${this.hasNotNullableDates} scale=${!!Gantt.TimeScale} node=${!!chartNode}`);
+                    hide();
                     return;
                 }
                 const x: number = d3Pointer(event, chartNode)[0];
                 const [rangeStart, rangeEnd] = Gantt.TimeScale.range();
                 if (x < rangeStart || x > rangeEnd) {
-                    debug(`DBG x=${Math.round(x)} range=${Math.round(rangeStart)}-${Math.round(rangeEnd)}`);
+                    hide();
                     return;
                 }
 
                 const date: Date = new Date(Gantt.TimeScale.invert(x).valueOf());
                 const color: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
-                let dateText: string;
-                try {
-                    dateText = this.formatHoverDate(date, settings.dateFormat.value || "dd/MM/yyyy");
-                } catch {
-                    dateText = date.toDateString();
-                }
+                const dateText: string = this.formatHoverDate(date, settings.dateFormat.value || "dd/MM/yyyy");
                 getHoverText()
                     .attr("x", x)
                     .style("display", null)
@@ -623,8 +609,8 @@ export class Gantt implements IVisual {
                 } else {
                     hoverLine.style("display", "none");
                 }
-              } catch (error) {
-                debug(`ERR ${String(error)}`);
+              } catch {
+                hide();
               }
             })
             .on("mouseleave.hoverDate", hide);
