@@ -206,6 +206,7 @@ interface ParentBlock {
     startRow: number;
     endRow: number;
     firstChildRow?: number;
+    isParent?: boolean;
     start: Date | null;
     end: Date | null;
 }
@@ -2319,7 +2320,7 @@ export class Gantt implements IVisual {
         groupedTasks.forEach(group => {
             const isParent = group.tasks.some(t => t.children && t.children.length);
             if (isParent) {
-                current = { startRow: group.index, endRow: group.index + span(group), start: null, end: null };
+                current = { startRow: group.index, endRow: group.index + span(group), isParent: true, start: null, end: null };
                 blocks.set(group.name, current);
                 extend(current, group.tasks);
             } else if (current && group.tasks[0]?.parent) {
@@ -4354,7 +4355,7 @@ export class Gantt implements IVisual {
                 ?? (wholeChart.length
                     ? { startRow: wholeChart[0].startRow, endRow: wholeChart[wholeChart.length - 1].endRow, start: null, end: null }
                     : undefined);
-            if (!block) {
+            if (!block || (block.isParent && block.firstChildRow === undefined)) {
                 return;
             }
             references.set(`${parentName}|${date.getTime()}|${label}`, {
