@@ -134,6 +134,8 @@
 	"Visual_ReferenceLine_LineType_Dashed": "Dashed",
 	"Visual_TotalDays": "Total days",
 	"Visual_TotalDays_Text": "Text",
+	"Visual_Sla": "SLA",
+	"Visual_Sla_Text": "Prefix",
 	"Visual_DateType_FitToWidth": "Fit to width (auto scale)",
 	"Visual_ParentTieBreak": "Parents with same order",
 	"Visual_ParentTieBreak_Asc": "Name ascending",

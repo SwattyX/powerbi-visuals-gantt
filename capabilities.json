@@ -87,6 +87,11 @@
             "kind": "Grouping"
         },
         {
+            "name": "Sla",
+            "displayName": "SLA",
+            "kind": "Grouping"
+        },
+        {
             "name": "KeepRows",
             "displayName": "Keep All Tasks (any measure)",
             "kind": "Measure"
@@ -325,6 +330,11 @@
                         {
                             "for": {
                                 "in": "ParentOrder"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "Sla"
                             }
                         }
                     ]
@@ -1054,6 +1064,58 @@
             }
         },
         "totalDays": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "text": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "fontSize": {
+                    "type": {
+                        "formatting": {
+                            "fontSize": true
+                        }
+                    }
+                },
+                "fontFamily": {
+                    "type": {
+                        "formatting": {
+                            "fontFamily": true
+                        }
+                    }
+                },
+                "bold": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "italic": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "underline": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "color": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "sla": {
             "properties": {
                 "show": {
                     "type": {

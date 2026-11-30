@@ -311,6 +311,8 @@ export class Gantt implements IVisual {
     private static DefaultTicksLength: number = 50;
     private static FitTickWidth: number = 70;
     private static TotalDaysLabel: ClassAndSelector = createClassAndSelector("total-days-label");
+    private static SlaLabel: ClassAndSelector = createClassAndSelector("sla-label");
+    private static SlaLeftMargin: number = 10;
     private static DefaultDuration: number = 250;
     private static TaskLineCoordinateX: number = 15;
     private static AxisLabelClip: number = 40;
@@ -647,6 +649,10 @@ export class Gantt implements IVisual {
 
         this.chartGroup
             .selectAll(Gantt.TotalDaysLabel.selectorName)
+            .remove();
+
+        this.chartGroup
+            .selectAll(Gantt.SlaLabel.selectorName)
             .remove();
 
         this.chartGroup
@@ -1117,7 +1123,7 @@ export class Gantt implements IVisual {
 
         // Several reference dates on one task repeat its row: keep only the first copy of each task
         const taskCategories = (dataView.categorical?.categories ?? []).filter(category =>
-            !Gantt.hasRole(category.source, GanttRole.ReferenceDate) && !Gantt.hasRole(category.source, GanttRole.ReferenceLabel));
+            !Gantt.hasRole(category.source, GanttRole.ReferenceDate) && !Gantt.hasRole(category.source, GanttRole.ReferenceLabel) && !Gantt.hasRole(category.source, GanttRole.Sla));
         const hasReferenceFields: boolean = (dataView.categorical?.categories ?? []).length !== taskCategories.length;
         const seenRows = new Set<string>();
         const uniqueRowIndices: number[] = hasReferenceFields
@@ -2159,6 +2165,7 @@ export class Gantt implements IVisual {
         this.createMilestoneLine(groupedTasks, viewModel);
         this.renderReferenceLines(groupedTasks, viewModel);
         this.renderTotalDays(groupedTasks, viewModel);
+        this.renderSla(groupedTasks, viewModel);
 
         if (this.formattingSettings.general.scrollToCurrentTime.value && this.hasNotNullableDates && !fitToWidth) {
             this.scrollToMilestoneLine(axisLength);
@@ -2231,6 +2238,57 @@ export class Gantt implements IVisual {
                 .style("text-decoration", settings.underline.value ? "underline" : "none")
                 .style("pointer-events", "none")
                 .text(labelText);
+        });
+    }
+
+    private renderSla(groupedTasks: GroupedTask[], viewModel: GanttViewModel): void {
+        this.chartGroup.selectAll(Gantt.SlaLabel.selectorName).remove();
+
+        const settings = this.formattingSettings.sla;
+        const categories = viewModel.dataView.categorical?.categories ?? [];
+        const slaCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.Sla));
+        if (!settings.show.value || !slaCategory || !groupedTasks.length || !this.hasNotNullableDates) {
+            return;
+        }
+
+        const parentCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.Parent));
+        const blocks = this.getParentBlocks(groupedTasks);
+        const rowHeight: number = this.getRowHeight(viewModel);
+        const textColor: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
+        const x: number = Gantt.TimeScale.range()[1] + Gantt.SlaLeftMargin;
+
+        const slaByParent = new Map<string, string>();
+        slaCategory.values.forEach((value, index) => {
+            if (value === null || value === undefined || String(value) === "") {
+                return;
+            }
+            const rawParent = parentCategory?.values[index];
+            const parentName: string = rawParent === null || rawParent === undefined ? "" : String(rawParent);
+            if (!slaByParent.has(parentName)) {
+                slaByParent.set(parentName, String(value));
+            }
+        });
+
+        slaByParent.forEach((sla, parentName) => {
+            const block: ParentBlock | undefined = blocks.get(parentName);
+            if (!block) {
+                return;
+            }
+            this.chartGroup
+                .append("text")
+                .classed(Gantt.SlaLabel.className, true)
+                .attr("x", x)
+                .attr("y", block.startRow * rowHeight + rowHeight / 2)
+                .attr("text-anchor", "start")
+                .attr("dominant-baseline", "middle")
+                .style("fill", textColor)
+                .style("font-size", PixelConverter.toString(settings.fontSize.value))
+                .style("font-family", settings.fontFamily.value)
+                .style("font-weight", settings.bold.value ? "bold" : "normal")
+                .style("font-style", settings.italic.value ? "italic" : "normal")
+                .style("text-decoration", settings.underline.value ? "underline" : "none")
+                .style("pointer-events", "none")
+                .text(`${settings.text.value} ${sla}`.trim());
         });
     }
 
@@ -4328,7 +4386,7 @@ export class Gantt implements IVisual {
             .selectAll<SVGLineElement, RefItem>(Gantt.ReferenceLine.selectorName)
             .data(items)
             .enter()
-            .append("line")
+            .insert("line", Gantt.Tasks.selectorName)
             .classed(Gantt.ReferenceLine.className, true)
             .attr("x1", item => Gantt.TimeScale(item.date))
             .attr("x2", item => Gantt.TimeScale(item.date))

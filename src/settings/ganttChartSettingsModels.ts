@@ -21,6 +21,7 @@ import { SubTasksCardSettings } from "./cards/task/subTasksCard";
 import { DateTypeCardSettings } from "./cards/dateTypeCard";
 import { ReferenceLineCardSettings } from "./cards/referenceLineCard";
 import { TotalDaysCardSettings } from "./cards/totalDaysCard";
+import { SlaCardSettings } from "./cards/slaCard";
 import { BackgroundCardSettings } from "./cards/backgroundCard";
 
 import { GanttViewModel, MilestoneDataPoint } from "../interfaces";
@@ -42,6 +43,7 @@ export class GanttChartSettingsModel extends Model {
     dateType = new DateTypeCardSettings();
     referenceLine = new ReferenceLineCardSettings();
     totalDays = new TotalDaysCardSettings();
+    sla = new SlaCardSettings();
     background = new BackgroundCardSettings();
     subtasks = new SubTasksCardSettings();
 
@@ -60,6 +62,7 @@ export class GanttChartSettingsModel extends Model {
         this.dateType,
         this.referenceLine,
         this.totalDays,
+        this.sla,
         this.background,
     ];
 
