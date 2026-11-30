@@ -566,18 +566,28 @@ export class Gantt implements IVisual {
             getHoverLine().style("display", "none");
         };
 
+        const debug = (message: string): void => {
+            getHoverText()
+                .attr("x", 60)
+                .style("display", null)
+                .style("fill", "red")
+                .style("font-size", "12px")
+                .text(message);
+        };
+
         this.ganttDiv
             .on("mousemove.hoverDate", (event: MouseEvent) => {
+              try {
                 const settings = this.formattingSettings?.hoverDate;
                 const chartNode = this.chartGroup.node();
                 if (!settings?.show.value || !this.hasNotNullableDates || !Gantt.TimeScale || !chartNode) {
-                    hide();
+                    debug(`DBG show=${settings?.show.value} dates=${this.hasNotNullableDates} scale=${!!Gantt.TimeScale} node=${!!chartNode}`);
                     return;
                 }
                 const x: number = d3Pointer(event, chartNode)[0];
                 const [rangeStart, rangeEnd] = Gantt.TimeScale.range();
                 if (x < rangeStart || x > rangeEnd) {
-                    hide();
+                    debug(`DBG x=${Math.round(x)} range=${Math.round(rangeStart)}-${Math.round(rangeEnd)}`);
                     return;
                 }
 
@@ -613,6 +623,9 @@ export class Gantt implements IVisual {
                 } else {
                     hoverLine.style("display", "none");
                 }
+              } catch (error) {
+                debug(`ERR ${String(error)}`);
+              }
             })
             .on("mouseleave.hoverDate", hide);
     }
