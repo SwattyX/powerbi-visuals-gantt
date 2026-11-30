@@ -1114,7 +1114,23 @@ export class Gantt implements IVisual {
                 || a - b);
         }
 
-        rowIndices.forEach((index: number) => {
+        // Several reference dates on one task repeat its row: keep only the first copy of each task
+        const taskCategories = (dataView.categorical?.categories ?? []).filter(category =>
+            !Gantt.hasRole(category.source, GanttRole.ReferenceDate) && !Gantt.hasRole(category.source, GanttRole.ReferenceLabel));
+        const hasReferenceFields: boolean = (dataView.categorical?.categories ?? []).length !== taskCategories.length;
+        const seenRows = new Set<string>();
+        const uniqueRowIndices: number[] = hasReferenceFields
+            ? rowIndices.filter((index: number) => {
+                const key: string = taskCategories.map(category => String(category.values[index])).join("\u0001");
+                if (seenRows.has(key)) {
+                    return false;
+                }
+                seenRows.add(key);
+                return true;
+            })
+            : rowIndices;
+
+        uniqueRowIndices.forEach((index: number) => {
             const categoryValue: PrimitiveValue = values.Task[index];
             const selectionBuilder: ISelectionIdBuilder = this.host
                 .createSelectionIdBuilder();
@@ -4248,15 +4264,11 @@ export class Gantt implements IVisual {
         this.chartGroup.selectAll(Gantt.ReferenceLineLabel.selectorName).remove();
 
         const categories = viewModel.dataView.categorical?.categories ?? [];
-        const valueColumns: DataViewValueColumn[] = Array.from(viewModel.dataView.categorical?.values ?? []);
-        const dateColumns = valueColumns.filter(column => Gantt.hasRole(column.source, GanttRole.ReferenceDate));
-        if (!dateColumns.length || !this.hasNotNullableDates || !tasks.length) {
+        const dateCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceDate));
+        if (!dateCategory || !this.hasNotNullableDates || !tasks.length) {
             return;
         }
-        const labelColumns = valueColumns.filter(column => Gantt.hasRole(column.source, GanttRole.ReferenceLabel));
-        // With a legend there is one column per series: take the first non-empty value of each row
-        const firstValue = (columns: DataViewValueColumn[], index: number): PrimitiveValue | undefined =>
-            columns.map(column => column.values[index]).find(value => value !== null && value !== undefined);
+        const labelCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceLabel));
 
         const parentCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.Parent));
         const blocks = this.getParentBlocks(tasks);
@@ -4264,8 +4276,7 @@ export class Gantt implements IVisual {
         const rowHeight: number = this.getRowHeight(viewModel);
 
         const references = new Map<string, { date: Date, label: string, y1: number, y2: number }>();
-        (categories[0]?.values ?? []).forEach((_, index) => {
-            const value = firstValue(dateColumns, index);
+        dateCategory.values.forEach((value, index) => {
             if (value === null || value === undefined) {
                 return;
             }
@@ -4273,7 +4284,7 @@ export class Gantt implements IVisual {
             if (isNaN(date.getTime())) {
                 return;
             }
-            const rawLabel = firstValue(labelColumns, index);
+            const rawLabel = labelCategory?.values[index];
             const label: string = rawLabel === null || rawLabel === undefined ? "" : String(rawLabel);
             const rawParent = parentCategory?.values[index];
             const parentName: string = rawParent === null || rawParent === undefined ? "" : String(rawParent);

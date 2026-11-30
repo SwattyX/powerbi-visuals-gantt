@@ -79,11 +79,16 @@
         {
             "name": "ReferenceDate",
             "displayName": "Reference Date",
-            "kind": "Measure"
+            "kind": "Grouping"
         },
         {
             "name": "ReferenceLabel",
             "displayName": "Reference Label",
+            "kind": "Grouping"
+        },
+        {
+            "name": "KeepRows",
+            "displayName": "Keep All Tasks (any measure)",
             "kind": "Measure"
         },
         {
@@ -304,6 +309,16 @@
                         },
                         {
                             "for": {
+                                "in": "ReferenceDate"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "ReferenceLabel"
+                            }
+                        },
+                        {
+                            "for": {
                                 "in": "Order"
                             }
                         },
@@ -335,12 +350,7 @@
                             },
                             {
                                 "for": {
-                                    "in": "ReferenceDate"
-                                }
-                            },
-                            {
-                                "for": {
-                                    "in": "ReferenceLabel"
+                                    "in": "KeepRows"
                                 }
                             }
                         ]
