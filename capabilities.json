@@ -90,6 +90,11 @@
             "name": "Order",
             "displayName": "Task Order",
             "kind": "Grouping"
+        },
+        {
+            "name": "ParentOrder",
+            "displayName": "Parent Order",
+            "kind": "Grouping"
         }
     ],
     "dataViewMappings": [
@@ -310,6 +315,11 @@
                         {
                             "for": {
                                 "in": "Order"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "ParentOrder"
                             }
                         }
                     ]

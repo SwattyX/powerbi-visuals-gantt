@@ -358,6 +358,7 @@ export class Gantt implements IVisual {
 
     private margin: IMargin = Gantt.DefaultMargin;
     private effectiveDateType: DateType | null = null;
+    private hasCustomOrder: boolean = false;
 
     // Stays undefined until the first update() that produces a view model succeeds.
     private viewModel: GanttViewModel | undefined;
@@ -1072,21 +1073,39 @@ export class Gantt implements IVisual {
         const taskCategory = (dataView.categorical?.categories ?? []).find(category => Gantt.hasRole(category.source, GanttRole.Task));
 
         const rowIndices: number[] = values.Task.map((_: PrimitiveValue, i: number) => i);
-        if (values.Order) {
-            const orderValues: PrimitiveValue[] = values.Order;
-            const compareOrder = (a: PrimitiveValue, b: PrimitiveValue): number => {
-                if (a === null || a === undefined) {
-                    return b === null || b === undefined ? 0 : 1;
+        this.hasCustomOrder = !!(values.Order || values.ParentOrder);
+        const compareOrder = (a: PrimitiveValue, b: PrimitiveValue): number => {
+            if (a === null || a === undefined) {
+                return b === null || b === undefined ? 0 : 1;
+            }
+            if (b === null || b === undefined) {
+                return -1;
+            }
+            if (typeof a === "number" && typeof b === "number") {
+                return a - b;
+            }
+            return String(a).localeCompare(String(b), undefined, { numeric: true });
+        };
+
+        // Each parent takes the smallest "Parent Order" among its rows, so its rows stay together
+        const parentRank = new Map<string, PrimitiveValue>();
+        if (values.ParentOrder && values.Parent) {
+            values.Parent.forEach((parent: PrimitiveValue, i: number) => {
+                const key: string = String(parent ?? "");
+                const current: PrimitiveValue | undefined = parentRank.get(key);
+                if (current === undefined || compareOrder(values.ParentOrder[i], current) < 0) {
+                    parentRank.set(key, values.ParentOrder[i]);
                 }
-                if (b === null || b === undefined) {
-                    return -1;
-                }
-                if (typeof a === "number" && typeof b === "number") {
-                    return a - b;
-                }
-                return String(a).localeCompare(String(b), undefined, { numeric: true });
-            };
-            rowIndices.sort((a, b) => compareOrder(orderValues[a], orderValues[b]) || a - b);
+            });
+        }
+        const getParentRank = (i: number): PrimitiveValue =>
+            values.ParentOrder ? (values.Parent ? parentRank.get(String(values.Parent[i] ?? "")) ?? null : values.ParentOrder[i]) : null;
+
+        if (values.Order || values.ParentOrder) {
+            rowIndices.sort((a, b) =>
+                (values.ParentOrder ? compareOrder(getParentRank(a), getParentRank(b)) : 0)
+                || (values.Order ? compareOrder(values.Order[a], values.Order[b]) : 0)
+                || a - b);
         }
 
         rowIndices.forEach((index: number) => {
@@ -2419,7 +2438,7 @@ export class Gantt implements IVisual {
                 taskKeys.sort(sortingFunction);
             }
 
-            Gantt.sortTasksForLayering(groupedTasks, this.sortingOptions.isCustomSortingNeeded);
+            Gantt.sortTasksForLayering(groupedTasks, this.sortingOptions.isCustomSortingNeeded || this.hasCustomOrder);
 
             for (const key of taskKeys) {
                 const isKeyAlreadyReviewed = alreadyReviewedKeys.includes(key);

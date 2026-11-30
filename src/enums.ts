@@ -61,6 +61,7 @@ export enum GanttRole {
     ReferenceDate = "ReferenceDate",
     ReferenceLabel = "ReferenceLabel",
     Order = "Order",
+    ParentOrder = "ParentOrder",
 }
 
 export enum MilestoneLineType {
