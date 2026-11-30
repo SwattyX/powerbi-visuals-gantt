@@ -591,7 +591,7 @@ export class Gantt implements IVisual {
                     return;
                 }
 
-                const date: Date = Gantt.TimeScale.invert(x);
+                const date: Date = new Date(Gantt.TimeScale.invert(x).valueOf());
                 const color: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
                 let dateText: string;
                 try {
