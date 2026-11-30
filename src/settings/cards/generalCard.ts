@@ -47,9 +47,21 @@ export class OverlappingTasks extends Card {
     ];
 }
 
+export const parentTieBreakOptions: ILocalizedItemMember[] = [
+    { value: "asc", displayNameKey: "Visual_ParentTieBreak_Asc" },
+    { value: "desc", displayNameKey: "Visual_ParentTieBreak_Desc" }
+];
+
 export class GeneralCardSettings extends CompositeCard {
     public static DefaultDurationMin: number = 1;
     public static MinDurationMin: number = 1;
+
+    public parentTieBreak = new ItemDropdown({
+        name: "parentTieBreak",
+        displayNameKey: "Visual_ParentTieBreak",
+        items: parentTieBreakOptions,
+        value: parentTieBreakOptions[0]
+    });
 
     public groupTasks = new ToggleSwitch({
         name: "groupTasks",
@@ -100,7 +112,7 @@ export class GeneralCardSettings extends CompositeCard {
         displayNameKey: "Visual_Options",
         slices: [
             this.groupTasks,
-            this.scrollToCurrentTime,
+            this.parentTieBreak,
             this.displayGridLines,
             this.durationUnit,
             this.durationMin,

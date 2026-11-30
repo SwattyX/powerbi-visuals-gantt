@@ -1101,9 +1101,15 @@ export class Gantt implements IVisual {
         const getParentRank = (i: number): PrimitiveValue | null =>
             values.ParentOrder ? (values.Parent ? parentRank.get(String(values.Parent[i] ?? "")) ?? null : values.ParentOrder[i]) : null;
 
+        const parentTieDirection: number = this.formattingSettings.general.parentTieBreak.value.value === "desc" ? -1 : 1;
+        const getParentName = (i: number): string => String(values.Parent?.[i] ?? "");
+
         if (values.Order || values.ParentOrder) {
             rowIndices.sort((a, b) =>
                 (values.ParentOrder ? compareOrder(getParentRank(a), getParentRank(b)) : 0)
+                || (values.ParentOrder
+                    ? getParentName(a).localeCompare(getParentName(b), undefined, { numeric: true }) * parentTieDirection
+                    : 0)
                 || (values.Order ? compareOrder(values.Order[a], values.Order[b]) : 0)
                 || a - b);
         }
@@ -4242,11 +4248,15 @@ export class Gantt implements IVisual {
         this.chartGroup.selectAll(Gantt.ReferenceLineLabel.selectorName).remove();
 
         const categories = viewModel.dataView.categorical?.categories ?? [];
-        const dateCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceDate));
-        if (!dateCategory || !this.hasNotNullableDates || !tasks.length) {
+        const valueColumns: DataViewValueColumn[] = Array.from(viewModel.dataView.categorical?.values ?? []);
+        const dateColumns = valueColumns.filter(column => Gantt.hasRole(column.source, GanttRole.ReferenceDate));
+        if (!dateColumns.length || !this.hasNotNullableDates || !tasks.length) {
             return;
         }
-        const labelCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.ReferenceLabel));
+        const labelColumns = valueColumns.filter(column => Gantt.hasRole(column.source, GanttRole.ReferenceLabel));
+        // With a legend there is one column per series: take the first non-empty value of each row
+        const firstValue = (columns: DataViewValueColumn[], index: number): PrimitiveValue | undefined =>
+            columns.map(column => column.values[index]).find(value => value !== null && value !== undefined);
 
         const parentCategory = categories.find(category => Gantt.hasRole(category.source, GanttRole.Parent));
         const blocks = this.getParentBlocks(tasks);
@@ -4254,7 +4264,8 @@ export class Gantt implements IVisual {
         const rowHeight: number = this.getRowHeight(viewModel);
 
         const references = new Map<string, { date: Date, label: string, y1: number, y2: number }>();
-        dateCategory.values.forEach((value, index) => {
+        (categories[0]?.values ?? []).forEach((_, index) => {
+            const value = firstValue(dateColumns, index);
             if (value === null || value === undefined) {
                 return;
             }
@@ -4262,7 +4273,7 @@ export class Gantt implements IVisual {
             if (isNaN(date.getTime())) {
                 return;
             }
-            const rawLabel = labelCategory?.values[index];
+            const rawLabel = firstValue(labelColumns, index);
             const label: string = rawLabel === null || rawLabel === undefined ? "" : String(rawLabel);
             const rawParent = parentCategory?.values[index];
             const parentName: string = rawParent === null || rawParent === undefined ? "" : String(rawParent);

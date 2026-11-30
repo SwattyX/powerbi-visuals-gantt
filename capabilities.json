@@ -79,12 +79,12 @@
         {
             "name": "ReferenceDate",
             "displayName": "Reference Date",
-            "kind": "Grouping"
+            "kind": "Measure"
         },
         {
             "name": "ReferenceLabel",
             "displayName": "Reference Label",
-            "kind": "Grouping"
+            "kind": "Measure"
         },
         {
             "name": "Order",
@@ -304,16 +304,6 @@
                         },
                         {
                             "for": {
-                                "in": "ReferenceDate"
-                            }
-                        },
-                        {
-                            "for": {
-                                "in": "ReferenceLabel"
-                            }
-                        },
-                        {
-                            "for": {
                                 "in": "Order"
                             }
                         },
@@ -341,6 +331,16 @@
                             {
                                 "for": {
                                     "in": "Completion"
+                                }
+                            },
+                            {
+                                "for": {
+                                    "in": "ReferenceDate"
+                                }
+                            },
+                            {
+                                "for": {
+                                    "in": "ReferenceLabel"
                                 }
                             }
                         ]
@@ -378,6 +378,11 @@
                     }
                 },
                 "durationUnit": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "parentTieBreak": {
                     "type": {
                         "text": true
                     }
