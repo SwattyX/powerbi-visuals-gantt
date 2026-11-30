@@ -539,24 +539,31 @@ export class Gantt implements IVisual {
      * Shows the date under the pointer above the time axis while hovering the chart
      */
     private initHoverDate(): void {
-        const hoverText = this.axisGroup
-            .append("text")
-            .classed(Gantt.HoverDateText.className, true)
-            .attr("text-anchor", "middle")
-            .attr("y", -4)
-            .style("pointer-events", "none")
-            .style("display", "none");
-
-        const hoverLine = this.chartGroup
-            .append("line")
-            .classed(Gantt.HoverDateLine.className, true)
-            .attr("y1", 0)
-            .style("pointer-events", "none")
-            .style("display", "none");
+        const getHoverText = () => {
+            const existing = this.axisGroup.select<SVGTextElement>(Gantt.HoverDateText.selectorName);
+            return existing.empty()
+                ? this.axisGroup
+                    .append("text")
+                    .classed(Gantt.HoverDateText.className, true)
+                    .attr("text-anchor", "middle")
+                    .attr("y", -4)
+                    .style("pointer-events", "none")
+                : existing;
+        };
+        const getHoverLine = () => {
+            const existing = this.chartGroup.select<SVGLineElement>(Gantt.HoverDateLine.selectorName);
+            return existing.empty()
+                ? this.chartGroup
+                    .append("line")
+                    .classed(Gantt.HoverDateLine.className, true)
+                    .attr("y1", 0)
+                    .style("pointer-events", "none")
+                : existing;
+        };
 
         const hide = (): void => {
-            hoverText.style("display", "none");
-            hoverLine.style("display", "none");
+            getHoverText().style("display", "none");
+            getHoverLine().style("display", "none");
         };
 
         this.ganttDiv
@@ -576,8 +583,13 @@ export class Gantt implements IVisual {
 
                 const date: Date = Gantt.TimeScale.invert(x);
                 const color: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
-                const dateText: string = this.formatHoverDate(date, settings.dateFormat.value || "dd/MM/yyyy");
-                hoverText
+                let dateText: string;
+                try {
+                    dateText = this.formatHoverDate(date, settings.dateFormat.value || "dd/MM/yyyy");
+                } catch {
+                    dateText = date.toDateString();
+                }
+                getHoverText()
                     .attr("x", x)
                     .style("display", null)
                     .style("fill", color)
@@ -588,6 +600,7 @@ export class Gantt implements IVisual {
                     .style("text-decoration", settings.underline.value ? "underline" : "none")
                     .text(dateText);
 
+                const hoverLine = getHoverLine();
                 if (settings.showLine.value) {
                     hoverLine
                         .attr("x1", x)
@@ -605,30 +618,35 @@ export class Gantt implements IVisual {
     }
 
     private formatHoverDate(date: Date, format: string): string {
-        const hostLocale: string | undefined = this.host?.locale || undefined;
-        const part = (options: Intl.DateTimeFormatOptions): string => {
-            try {
-                return date.toLocaleString(hostLocale?.replace("_", "-"), options).replace(".", "");
-            } catch {
-                return date.toLocaleString(undefined, options).replace(".", "");
+        const isSpanish: boolean = (this.host?.locale ?? "").toLowerCase().startsWith("es");
+        const months: string[] = isSpanish
+            ? ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+            : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const days: string[] = isSpanish
+            ? ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
+            : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const pad = (value: number, length: number = 2): string => {
+            let text: string = String(value);
+            while (text.length < length) {
+                text = "0" + text;
             }
+            return text;
         };
-        const pad = (value: number, length: number = 2): string => String(value).padStart(length, "0");
-        const tokens: { [token: string]: () => string } = {
-            yyyy: () => pad(date.getFullYear(), 4),
-            yy: () => pad(date.getFullYear() % 100),
-            MMMM: () => part({ month: "long" }),
-            MMM: () => part({ month: "short" }),
-            MM: () => pad(date.getMonth() + 1),
-            M: () => String(date.getMonth() + 1),
-            dddd: () => part({ weekday: "long" }),
-            ddd: () => part({ weekday: "short" }),
-            dd: () => pad(date.getDate()),
-            d: () => String(date.getDate()),
-            HH: () => pad(date.getHours()),
-            mm: () => pad(date.getMinutes()),
+        const tokens: { [token: string]: string } = {
+            yyyy: pad(date.getFullYear(), 4),
+            yy: pad(date.getFullYear() % 100),
+            MMMM: months[date.getMonth()],
+            MMM: months[date.getMonth()].substring(0, 3),
+            MM: pad(date.getMonth() + 1),
+            M: String(date.getMonth() + 1),
+            dddd: days[date.getDay()],
+            ddd: days[date.getDay()].substring(0, 3),
+            dd: pad(date.getDate()),
+            d: String(date.getDate()),
+            HH: pad(date.getHours()),
+            mm: pad(date.getMinutes()),
         };
-        return format.replace(/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|mm/g, token => tokens[token]());
+        return format.replace(/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|mm/g, token => tokens[token]);
     }
 
     private handleTaskLabelResize() {
