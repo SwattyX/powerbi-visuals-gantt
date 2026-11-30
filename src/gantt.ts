@@ -575,8 +575,8 @@ export class Gantt implements IVisual {
                 }
 
                 const date: Date = Gantt.TimeScale.invert(x);
-                const formatter: IValueFormatter = ValueFormatter.create({ format: settings.dateFormat.value || "dd/MM/yyyy" });
                 const color: string = this.colorHelper.getHighContrastColor("foreground", settings.color.value.value);
+                const dateText: string = this.formatHoverDate(date, settings.dateFormat.value || "dd/MM/yyyy");
                 hoverText
                     .attr("x", x)
                     .style("display", null)
@@ -586,7 +586,7 @@ export class Gantt implements IVisual {
                     .style("font-weight", settings.bold.value ? "bold" : "normal")
                     .style("font-style", settings.italic.value ? "italic" : "normal")
                     .style("text-decoration", settings.underline.value ? "underline" : "none")
-                    .text(formatter.format(date));
+                    .text(dateText);
 
                 if (settings.showLine.value) {
                     hoverLine
@@ -602,6 +602,26 @@ export class Gantt implements IVisual {
                 }
             })
             .on("mouseleave.hoverDate", hide);
+    }
+
+    private formatHoverDate(date: Date, format: string): string {
+        const locale: string | undefined = this.host?.locale || undefined;
+        const pad = (value: number, length: number = 2): string => String(value).padStart(length, "0");
+        const tokens: { [token: string]: () => string } = {
+            yyyy: () => pad(date.getFullYear(), 4),
+            yy: () => pad(date.getFullYear() % 100),
+            MMMM: () => date.toLocaleString(locale, { month: "long" }),
+            MMM: () => date.toLocaleString(locale, { month: "short" }).replace(".", ""),
+            MM: () => pad(date.getMonth() + 1),
+            M: () => String(date.getMonth() + 1),
+            dddd: () => date.toLocaleString(locale, { weekday: "long" }),
+            ddd: () => date.toLocaleString(locale, { weekday: "short" }).replace(".", ""),
+            dd: () => pad(date.getDate()),
+            d: () => String(date.getDate()),
+            HH: () => pad(date.getHours()),
+            mm: () => pad(date.getMinutes()),
+        };
+        return format.replace(/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|mm/g, token => tokens[token]());
     }
 
     private handleTaskLabelResize() {
