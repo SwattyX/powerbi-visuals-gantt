@@ -1065,6 +1065,11 @@
         },
         "totalDays": {
             "properties": {
+                "showDates": {
+                    "type": {
+                        "bool": true
+                    }
+                },
                 "show": {
                     "type": {
                         "bool": true

@@ -30,6 +30,12 @@ export class TotalDaysCardSettings extends Card implements ISetHighContrastMode 
         value: "Total days:",
     });
 
+    public showDates = new ToggleSwitch({
+        name: "showDates",
+        displayNameKey: "Visual_TotalDays_ShowDates",
+        value: false,
+    });
+
     public fontSize = new NumUpDown({
         name: "fontSize",
         displayNameKey: "Visual_FontSize",
@@ -79,7 +85,7 @@ export class TotalDaysCardSettings extends Card implements ISetHighContrastMode 
     public name: string = "totalDays";
     public displayNameKey: string = "Visual_TotalDays";
     public topLevelSlice: ToggleSwitch = this.show;
-    public slices: Slice[] = [this.text, this.font, this.color];
+    public slices: Slice[] = [this.text, this.showDates, this.font, this.color];
 
     public setHighContrastMode(colorHelper: ColorHelper): void {
         this.color.value.value = colorHelper.getHighContrastColor("foreground", this.color.value.value);

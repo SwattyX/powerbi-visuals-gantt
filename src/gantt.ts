@@ -2338,7 +2338,11 @@ export class Gantt implements IVisual {
                 return;
             }
             const days: number = Math.trunc((block.end.valueOf() - block.start.valueOf()) / MillisecondsInADay);
-            const labelText: string = `${settings.text.value} ${days}`.trim();
+            let labelText: string = `${settings.text.value} ${days}`.trim();
+            if (settings.showDates.value) {
+                const dateFormat: string = this.formattingSettings.hoverDate.dateFormat.value || "dd/MM/yyyy";
+                labelText += ` (${this.formatHoverDate(block.start, dateFormat)} - ${this.formatHoverDate(block.end, dateFormat)})`;
+            }
 
             this.chartGroup
                 .append("text")

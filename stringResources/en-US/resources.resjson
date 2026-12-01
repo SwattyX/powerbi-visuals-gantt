@@ -134,6 +134,7 @@
 	"Visual_ReferenceLine_LineType_Dashed": "Dashed",
 	"Visual_TotalDays": "Total days",
 	"Visual_TotalDays_Text": "Text",
+	"Visual_TotalDays_ShowDates": "Show start - end dates",
 	"Visual_Sla": "SLA",
 	"Visual_Sla_Text": "Prefix",
 	"Visual_HoverDate": "Hover date",
