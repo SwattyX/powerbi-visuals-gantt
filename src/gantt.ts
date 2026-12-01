@@ -2337,8 +2337,8 @@ export class Gantt implements IVisual {
             if (!block.start || !block.end) {
                 return;
             }
-            const wallClock = (date: Date): number => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds());
-            const days: number = Math.trunc((wallClock(block.end) - wallClock(block.start)) / MillisecondsInADay);
+            const calendarDay = (date: Date): number => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+            const days: number = Math.round((calendarDay(block.end) - calendarDay(block.start)) / MillisecondsInADay);
             let labelText: string = `${settings.text.value} ${days}`.trim();
             if (settings.showDates.value) {
                 const dateFormat: string = this.formattingSettings.hoverDate.dateFormat.value || "dd/MM/yyyy";
